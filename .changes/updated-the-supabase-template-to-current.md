@@ -9,5 +9,6 @@ Changed the Supabase template to use Envoy, PostgreSQL 17, current API keys, and
 - The S3 bucket can be configured with `GLOBAL_S3_BUCKET` and defaults to `stub`
 - RustFS bucket initialization uses the same credentials as Storage; RustFS and Storage API use current upstream versions
 - Legacy HS256 keys remain supported, with optional JWKS signing and verification keys and opaque publishable/secret API keys
+- Envoy translates opaque API keys for Storage, and Edge Functions preserve Supabase request metadata when forwarding requests
 - Optional SMTP/OpenAI settings default to empty
 - Coolify's S3 storage and integrated log collection remain enabled

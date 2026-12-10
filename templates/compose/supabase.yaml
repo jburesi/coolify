@@ -496,6 +496,39 @@ services:
                                     return
                                   end
 
+                                  if starts_with(path, "/storage/v1/") then
+                                    local header_key = headers:get("apikey")
+                                    local query_key = query_apikey(path)
+                                    local auth = headers:get("authorization")
+                                    local bearer = bearer_token(auth)
+                                    local key = header_key or query_key
+                                    if (key == nil or key == "") and bearer ~= nil and starts_with(bearer, "sb_") then
+                                      key = bearer
+                                    end
+                                    if bearer ~= nil and starts_with(bearer, "sb_") and key ~= nil and key ~= "" and key ~= bearer then
+                                      unauthorized(handle, "Conflicting API keys")
+                                      return
+                                    end
+                                    if key ~= nil and starts_with(key, "sb_") then
+                                      local translated = translate(key)
+                                      if translated == nil then
+                                        unauthorized(handle, "Invalid API key")
+                                        return
+                                      end
+                                      headers:replace("apikey", translated)
+                                      if header_key == nil and query_key ~= nil then
+                                        local rewritten = replace_query_apikey(path, translated)
+                                        if rewritten ~= nil then headers:replace(":path", rewritten) end
+                                      end
+                                      if auth == nil or auth == "" or (bearer ~= nil and starts_with(bearer, "sb_")) then
+                                        headers:replace("authorization", "Bearer " .. translated)
+                                      end
+                                    elseif (auth == nil or auth == "") and key ~= nil and key ~= "" then
+                                      headers:replace("authorization", "Bearer " .. key)
+                                    end
+                                    return
+                                  end
+
                                   if not protected[route] then return end
                                   if route == "auth-v1-protected" and open_auth_path(path) then return end
 
@@ -1510,7 +1543,7 @@ services:
       - CRYPTO_KEY=${SERVICE_PASSWORD_PGMETACRYPTO}
 
   supabase-edge-functions:
-    image: supabase/edge-runtime:v1.77.9
+    image: supabase/edge-runtime:v1.79.2
     mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
     depends_on:
       supabase-analytics:
@@ -1692,6 +1725,7 @@ services:
               })
               const userRequest = new Request(req)
               userRequest.headers.delete('sb-api-key')
+              EdgeRuntime.applySupabaseTag(req, userRequest)
               return await worker.fetch(userRequest)
             } catch (e) {
               const error = { msg: e.toString() }
