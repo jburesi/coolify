@@ -1434,6 +1434,7 @@ services:
   rustfs-createbucket:
     image: rustfs/rc
     restart: "no"
+    exclude_from_hc: true
     environment:
       - RUSTFS_ACCESS_KEY=${SERVICE_USER_MINIO}
       - RUSTFS_SECRET_KEY=${SERVICE_PASSWORD_MINIO}
