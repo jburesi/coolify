@@ -363,7 +363,7 @@ services:
                                 local SECRET_KEY = "${SUPABASE_SECRET_KEY}"
                                 local ANON_JWT = "${ANON_KEY_ASYMMETRIC}"
                                 local SERVICE_JWT = "${SERVICE_ROLE_KEY_ASYMMETRIC}"
-                                local TRANSLATION_ENABLED = PUBLISHABLE_KEY ~= "" and SECRET_KEY ~= "" and ANON_JWT ~= "" and SERVICE_JWT ~= ""
+                                local TRANSLATION_ENABLED = PUBLISHABLE_KEY ~= "" and SECRET_KEY ~= ""
                                 local protected = {
                                   ["auth-v1-protected"] = true,
                                   ["rest-v1-openapi-protected"] = true,
@@ -412,8 +412,14 @@ services:
                                 end
 
                                 local function translate(key)
-                                  if TRANSLATION_ENABLED and key == SECRET_KEY then return SERVICE_JWT end
-                                  if TRANSLATION_ENABLED and key == PUBLISHABLE_KEY then return ANON_JWT end
+                                  if TRANSLATION_ENABLED and key == SECRET_KEY then
+                                    if SERVICE_JWT ~= "" then return SERVICE_JWT end
+                                    return SERVICE_ROLE_KEY
+                                  end
+                                  if TRANSLATION_ENABLED and key == PUBLISHABLE_KEY then
+                                    if ANON_JWT ~= "" then return ANON_JWT end
+                                    return ANON_KEY
+                                  end
                                   if key == SERVICE_ROLE_KEY then return SERVICE_ROLE_KEY end
                                   if key == ANON_KEY then return ANON_KEY end
                                   if key == SERVICE_JWT then return SERVICE_JWT end
@@ -1213,7 +1219,7 @@ services:
       - PGRST_DB_MAX_ROWS=${PGRST_DB_MAX_ROWS:-1000}
       - PGRST_DB_EXTRA_SEARCH_PATH=${PGRST_DB_EXTRA_SEARCH_PATH:-public}
       - PGRST_DB_ANON_ROLE=anon
-      - PGRST_JWT_SECRET=${SERVICE_PASSWORD_JWT}
+      - 'PGRST_JWT_SECRET=${JWT_JWKS:-${SERVICE_PASSWORD_JWT}}'
       - PGRST_DB_USE_LEGACY_GUCS=false
       - PGRST_APP_SETTINGS_JWT_SECRET=${SERVICE_PASSWORD_JWT}
       - PGRST_APP_SETTINGS_JWT_EXP=${JWT_EXPIRY:-3600}
@@ -1359,6 +1365,7 @@ services:
       - DB_AFTER_CONNECT_QUERY=SET search_path TO _realtime
       - DB_ENC_KEY=${REALTIME_DB_ENC_KEY:-supabaserealtime}
       - API_JWT_SECRET=${SERVICE_PASSWORD_JWT}
+      - 'API_JWT_JWKS=${JWT_JWKS:-}'
       - SECRET_KEY_BASE=${SERVICE_PASSWORD_64_REALTIME}
       - METRICS_JWT_SECRET=${SERVICE_PASSWORD_JWT}
       - ERL_AFLAGS=-proto_dist inet_tcp
@@ -1373,7 +1380,7 @@ services:
     command: >
       sh -c "/app/bin/migrate && /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)' && /app/bin/server"
   rustfs:
-    image: rustfs/rustfs:1.0.4
+    image: rustfs/rustfs:1.0.7
     environment:
       - RUSTFS_ACCESS_KEY=${SERVICE_USER_MINIO}
       - RUSTFS_SECRET_KEY=${SERVICE_PASSWORD_MINIO}
@@ -1394,8 +1401,8 @@ services:
     image: rustfs/rc
     restart: "no"
     environment:
-      - MINIO_ROOT_USER=${SERVICE_USER_MINIO}
-      - MINIO_ROOT_PASSWORD=${SERVICE_PASSWORD_MINIO}
+      - RUSTFS_ACCESS_KEY=${SERVICE_USER_MINIO}
+      - RUSTFS_SECRET_KEY=${SERVICE_PASSWORD_MINIO}
       - 'GLOBAL_S3_BUCKET=${GLOBAL_S3_BUCKET:-stub}'
     depends_on:
       rustfs:
@@ -1404,11 +1411,11 @@ services:
       - /bin/sh
       - -ec
       - |
-        rc alias set supa-rustfs http://rustfs:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        rc alias set supa-rustfs http://rustfs:9000 "$$RUSTFS_ACCESS_KEY" "$$RUSTFS_SECRET_KEY"
         rc mb --ignore-existing "supa-rustfs/$$GLOBAL_S3_BUCKET"
 
   supabase-storage:
-    image: supabase/storage-api:v1.89.12
+    image: supabase/storage-api:v1.98.7
     depends_on:
       supabase-db:
         # Disable this if you are using an external Postgres database
@@ -1438,7 +1445,7 @@ services:
       - SERVER_PORT=5000
       - SERVER_REGION=local
       - MULTI_TENANT=false
-      - AUTH_JWT_SECRET=${SERVICE_PASSWORD_JWT}
+      - 'AUTH_JWT_SECRET=${JWT_JWKS:-${SERVICE_PASSWORD_JWT}}'
       - DATABASE_URL=postgres://supabase_storage_admin:${SERVICE_PASSWORD_POSTGRES}@${POSTGRES_HOSTNAME:-supabase-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
       - DB_INSTALL_ROLES=false
       - STORAGE_BACKEND=s3
@@ -1514,6 +1521,7 @@ services:
       retries: 3
     environment:
       - JWT_SECRET=${SERVICE_PASSWORD_JWT}
+      - 'SUPABASE_JWKS=${JWT_JWKS:-}'
       - SUPABASE_URL=http://api-gw:8000
       - SUPABASE_PUBLIC_URL=${SERVICE_URL_API_GW}
       - SUPABASE_ANON_KEY=${SERVICE_SUPABASEANON_KEY}
