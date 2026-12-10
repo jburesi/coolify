@@ -1808,20 +1808,17 @@ services:
         source: ./volumes/functions/hello/index.ts
         target: /home/deno/functions/hello/index.ts
         content: |
-          // Follow this setup guide to integrate the Deno language server with your editor:
-          // https://deno.land/manual/getting_started/setup_your_environment
-          // This enables autocomplete, go to definition, etc.
+          import { withSupabase } from "npm:@supabase/server@1"
 
-          Deno.serve(async () => {
-            return new Response(
-              `"Hello from Edge Functions!"`,
-              { headers: { "Content-Type": "application/json" } },
-            )
-          })
+          Deno.serve(
+            withSupabase({ auth: ["publishable", "secret"] }, async (_req, _ctx) => {
+              return Response.json({ message: "Hello from Edge Functions!" })
+            }),
+          )
 
           // To invoke:
           // curl '<SUPABASE_PUBLIC_URL>/functions/v1/hello' \
-          //   --header 'Authorization: Bearer <anon/service_role API key>'
+          //   --header 'apikey: <sb_publishable or sb_secret key>'
 
     command:
       - start
