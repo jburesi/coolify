@@ -1365,7 +1365,7 @@ services:
       - DB_AFTER_CONNECT_QUERY=SET search_path TO _realtime
       - DB_ENC_KEY=${REALTIME_DB_ENC_KEY:-supabaserealtime}
       - API_JWT_SECRET=${SERVICE_PASSWORD_JWT}
-      - 'API_JWT_JWKS=${JWT_JWKS:-}'
+      - 'API_JWT_JWKS=${JWT_JWKS:-{"keys":[]}}'
       - SECRET_KEY_BASE=${SERVICE_PASSWORD_64_REALTIME}
       - METRICS_JWT_SECRET=${SERVICE_PASSWORD_JWT}
       - ERL_AFLAGS=-proto_dist inet_tcp
@@ -1521,7 +1521,7 @@ services:
       retries: 3
     environment:
       - JWT_SECRET=${SERVICE_PASSWORD_JWT}
-      - 'SUPABASE_JWKS=${JWT_JWKS:-}'
+      - 'SUPABASE_JWKS=${JWT_JWKS:-{"keys":[]}}'
       - SUPABASE_URL=http://api-gw:8000
       - SUPABASE_PUBLIC_URL=${SERVICE_URL_API_GW}
       - SUPABASE_ANON_KEY=${SERVICE_SUPABASEANON_KEY}
